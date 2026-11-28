@@ -1,7 +1,20 @@
 // Service worker: guarda os arquivos no aparelho para o app abrir sem internet.
 // Para publicar uma atualização, aumente o número da versão abaixo.
-const CACHE = 'volei-v5';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const CACHE = 'volei-v6';
+const ASSETS = [
+  './', './index.html', './manifest.webmanifest', './favicon.svg', './favicon-32.png',
+  './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
+  './fonts/unbounded-500.woff2',
+  './fonts/unbounded-700.woff2',
+  './fonts/plex-sans-400.woff2',
+  './fonts/plex-sans-500.woff2',
+  './fonts/plex-sans-600.woff2',
+  './fonts/plex-sans-700.woff2',
+  './fonts/plex-mono-400.woff2',
+  './fonts/plex-mono-500.woff2',
+  './fonts/sora-300.woff2',
+  './fonts/sora-700.woff2'
+];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
