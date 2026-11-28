@@ -248,7 +248,7 @@ function effRules(r){
 }
 const PALETTE=['#e4572e','#2a7de1','#2fb36a','#e9b100','#9b59d0','#17a2b8','#e0457b','#7d8a99','#8bc34a','#ff8a3d','#3f51b5','#795548'];
 
-const VERSION='8';
+const VERSION='9';
 const KEY='volei.v1';
 const defaults=()=>({v:1,settings:{preset:'areia',rules:{...BEACH},teams:[{name:'Time A',color:'#e4572e'},{name:'Time B',color:'#2a7de1'}],keepAwake:true,autoFlip:true,drawMode:'teams',drawTeams:2,drawPer:4,themeRandom:true,theme:'azul'},names:'',history:[],match:null});
 function merge(d,p){
@@ -571,7 +571,9 @@ function vozName(w){
   return -1;
 }
 function vozParse(txt){
-  const tk=vNorm(txt).split(' ').filter(Boolean),out=[];let mode=null,gap=0;
+  /* o Android costuma escrever "ponto" como o símbolo "." (ou "•"); volta a virar palavra */
+  const tk=vNorm(String(txt).replace(/[.·•]+/g,' ponto ')).split(' ').filter(Boolean),out=[];let mode=null,gap=0;
+  if(tk.length===1&&(V_A.has(tk[0])||V_B.has(tk[0])))return [{k:'add',t:V_A.has(tk[0])?0:1}];
   for(const w of tk){
     if(V_UNDO.has(w)){out.push({k:'undo'});mode=null;continue;}
     if(V_NEXT.has(w)){out.push({k:'next'});mode=null;continue;}
@@ -632,6 +634,7 @@ function vozOpen(){
 function vozStart(){
   if(!SR){toast('Este navegador não tem reconhecimento de voz.');return;}
   voz.on=true;voz.fails=0;voz.msg='';vozOpen();renderScore();
+  try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)toast('Se não ouvir nada no app instalado, abra o endereço pelo Chrome.');}catch(e){}
 }
 function vozStop(){
   voz.on=false;const r=voz.rec;voz.rec=null;
