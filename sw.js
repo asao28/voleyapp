@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos no aparelho para o app abrir sem internet.
 // Para publicar uma atualização, aumente o número da versão abaixo.
-const CACHE = 'volei-v9';
+const CACHE = 'volei-v10';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './favicon.svg', './favicon-32.png',
   './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
@@ -23,7 +23,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('volei-v') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -31,6 +31,7 @@ self.addEventListener('activate', e => {
 // Responde do cache na hora e, havendo internet, atualiza o cache em segundo plano.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).pathname.includes('/modelo/')) return; // modelo grande: guardado à parte, não passa pelo cache do app
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(cached => {
       const net = fetch(e.request).then(resp => {
