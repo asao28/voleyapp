@@ -248,9 +248,9 @@ function effRules(r){
 }
 const PALETTE=['#e4572e','#2a7de1','#2fb36a','#e9b100','#9b59d0','#17a2b8','#e0457b','#7d8a99','#8bc34a','#ff8a3d','#3f51b5','#795548'];
 
-const VERSION='10';
+const VERSION='11';
 const KEY='volei.v1';
-const defaults=()=>({v:1,settings:{preset:'areia',rules:{...BEACH},teams:[{name:'Time A',color:'#e4572e'},{name:'Time B',color:'#2a7de1'}],keepAwake:true,autoFlip:true,drawMode:'teams',drawTeams:2,drawPer:4,themeRandom:true,theme:'azul',voiceEngine:'online',voiceGrammar:true},names:'',history:[],match:null});
+const defaults=()=>({v:1,settings:{preset:'areia',rules:{...BEACH},teams:[{name:'Time A',color:'#e4572e'},{name:'Time B',color:'#2a7de1'}],keepAwake:true,autoFlip:true,drawMode:'teams',drawTeams:2,drawPer:4,themeRandom:true,theme:'azul',voiceEngine:'online',voiceGrammar:true,keyMode:'auto'},names:'',history:[],match:null});
 function merge(d,p){
   const ps=p.settings||{};
   const o={...d,...p};
@@ -534,20 +534,40 @@ async function reopenLast(){
   ui.banner=null;S.match=m;save();go('score');toast('Jogo reaberto');
 }
 /* teclas: controle Bluetooth/USB (passador de slides) */
+/* ordem dos times na tela: [esquerda/cima, direita/baixo] */
+function screenOrd(){
+  const m=ensureMatch(),R=replay(m);
+  const flip=((S.settings.autoFlip&&R.derivedFlip)?1:0)^(m.manualFlip?1:0);
+  return flip?[1,0]:[0,1];
+}
+function isLandscape(){
+  const km=S.settings.keyMode;
+  if(km==='h')return true;
+  if(km==='v')return false;
+  return matchMedia('(orientation: landscape)').matches;
+}
+/* a = 'U' (desfazer) ou 0/1 = posição na tela (0 = esquerda/cima, 1 = direita/baixo) */
 function keyAct(a){
   if(a==='U'){undo();return;}
   if(ui.overlay){if(ui.overlay.kind==='set'){ui.overlay=null;renderScore();}return;}
-  addPoint(a==='A'?0:1);
+  addPoint(screenOrd()[a]);
 }
 document.addEventListener('keydown',e=>{
   if(ui.tab!=='score'||$('.mbg'))return;
   const tg=e.target;
   if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'))return;
-  const k=e.key;let a=null;
-  if(k==='ArrowRight'||k==='PageDown')a='A';
-  else if(k==='ArrowLeft'||k==='PageUp')a='B';
+  const k=e.key,land=isLandscape();let a=null;
+  if(k==='PageUp')a=0;
+  else if(k==='PageDown')a=1;
   else if(k===' '||k==='Spacebar'||k==='Enter')a='U';
-  if(!a)return;
+  else if(land){
+    if(k==='ArrowLeft')a=0;else if(k==='ArrowRight')a=1;
+    else if(k==='ArrowUp'||k==='ArrowDown')a='U';
+  }else{
+    if(k==='ArrowUp')a=0;else if(k==='ArrowDown')a=1;
+    else if(k==='ArrowLeft'||k==='ArrowRight')a='U';
+  }
+  if(a===null)return;
   e.preventDefault();
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   if(e.repeat)return;
@@ -824,7 +844,9 @@ function renderConf(){
   <h2>Placar</h2>
   <div class="row"><div class="lbl">Manter a tela acesa<small>Enquanto o placar estiver aberto.</small></div><label class="sw"><input type="checkbox" data-sw="keepAwake" ${s.keepAwake?'checked':''}><i></i></label></div>
   <div class="row"><div class="lbl">Inverter os lados automaticamente<small>Acompanha a troca de quadra (e a cada novo set).</small></div><label class="sw"><input type="checkbox" data-sw="autoFlip" ${s.autoFlip?'checked':''}><i></i></label></div>
-  <p class="sub" style="margin:8px 2px">Controle por teclas (Bluetooth ou USB): → ou PageDown = ponto do primeiro time; ← ou PageUp = ponto do segundo time; Espaço ou Enter = desfazer.</p>
+  <p class="sub" style="margin:8px 2px">Controle por teclas (passador de slides, Bluetooth ou USB). As setas valem pela posição na tela: na horizontal, ← marca o time da esquerda e → o da direita, e ↑ ou ↓ desfaz. Na vertical, ↑ marca o time de cima e ↓ o de baixo, e ← ou → desfaz. PageUp = esquerda/cima, PageDown = direita/baixo. Espaço ou Enter sempre desfaz.</p>
+  <div class="chips"><button class="chip ${s.keyMode==='auto'?'on':''}" data-km="auto">Automático</button><button class="chip ${s.keyMode==='h'?'on':''}" data-km="h">Sempre horizontal</button><button class="chip ${s.keyMode==='v'?'on':''}" data-km="v">Sempre vertical</button></div>
+  <p class="sub" style="margin:8px 2px">Automático acompanha a posição do aparelho. Se o aparelho estiver com a rotação travada, escolha a posição fixa.</p>
   <p class="sub" style="margin:8px 2px">Voz (botão 🎤 no placar, precisa de internet): diga "ponto A" ou "ponto B"; para corrigir, "tira A" ou "tira B" (remove o último ponto daquele time no set); "desfazer" desfaz o último ponto; "próximo" começa o set seguinte. Também vale o nome do time. A é o primeiro time, B o segundo.</p>
   <h2>Aparência</h2>
   <div class="row"><div class="lbl">Sortear o esquema de cores<small>A cada vez que o app abre, sorteia entre azul e verde. Desligado: você escolhe um.</small></div><label class="sw"><input type="checkbox" data-sw="themeRandom" ${s.themeRandom?'checked':''}><i></i></label></div>
@@ -848,6 +870,7 @@ $('#v-conf').addEventListener('click',async e=>{
     modeloBlob((g,t)=>{if(st)st.textContent='Baixando… '+(t?Math.round(g/t*100)+'%':Math.round(g/1e6)+' MB');}).then(()=>{toast('Modelo guardado no aparelho');renderConf();}).catch(er=>{toast(er.message);renderConf();});
     return;
   }
+  const km=e.target.closest('[data-km]');if(km){S.settings.keyMode=km.dataset.km;save();renderConf();return;}
   const th=e.target.closest('[data-theme]');if(th){S.settings.theme=th.dataset.theme;applyTheme(th.dataset.theme);save();renderConf();return;}
   const b=e.target.closest('[data-rs]');
   if(b){
