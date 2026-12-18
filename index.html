@@ -129,6 +129,10 @@ textarea{resize:vertical;min-height:140px}
 .step .val{width:auto;min-width:60px;height:38px;border:0;border-bottom:1px dashed var(--texto-2);border-radius:0;background:none;color:var(--texto);font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
 .feito{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--texto-2);font:400 12px var(--fonte-mono);margin:6px 0 10px}.feito svg{width:20px;height:20px;color:var(--texto)}.feito b{font:700 14px "Sora",sans-serif;color:var(--texto);letter-spacing:-.03em}.feito .en{font-weight:300}
 .mic{background:var(--bloco);border:1px solid var(--linha);border-radius:99px;color:var(--texto);font-size:14px;line-height:1;padding:4px 10px}.mic.on{background:var(--destaque);border-color:var(--destaque);color:var(--sobre-destaque)}
+.diag{position:fixed;inset:0;z-index:70;background:var(--fundo);display:flex;flex-direction:column;padding:calc(14px + var(--sat)) 14px calc(14px + var(--sab))}
+.diag h3{margin:0 0 4px;font:700 16px var(--fonte-titulo)}
+.diag p{margin:0 0 10px;color:var(--texto-2);font-size:13px}
+.diag pre{flex:1;min-height:0;overflow:auto;margin:0 0 10px;padding:10px;background:var(--cartao);border:1px solid var(--linha);border-radius:12px;font:400 12px/1.5 var(--fonte-mono);white-space:pre-wrap;word-break:break-all}
 .ver{text-align:center;color:var(--texto-2);font:400 11px var(--fonte-mono);letter-spacing:.06em;margin:22px 0 4px}
 /* placar */
 #v-score{padding:0;overflow:hidden}
@@ -248,7 +252,7 @@ function effRules(r){
 }
 const PALETTE=['#e4572e','#2a7de1','#2fb36a','#e9b100','#9b59d0','#17a2b8','#e0457b','#7d8a99','#8bc34a','#ff8a3d','#3f51b5','#795548'];
 
-const VERSION='11';
+const VERSION='12';
 const KEY='volei.v1';
 const defaults=()=>({v:1,settings:{preset:'areia',rules:{...BEACH},teams:[{name:'Time A',color:'#e4572e'},{name:'Time B',color:'#2a7de1'}],keepAwake:true,autoFlip:true,drawMode:'teams',drawTeams:2,drawPer:4,themeRandom:true,theme:'azul',voiceEngine:'online',voiceGrammar:true,keyMode:'auto'},names:'',history:[],match:null});
 function merge(d,p){
@@ -574,6 +578,30 @@ document.addEventListener('keydown',e=>{
   keyAct(a);
 });
 document.addEventListener('keyup',e=>{if(ui.tab==='score'&&(e.key===' '||e.key==='Spacebar'))e.preventDefault();});
+/* ====== Teste de controle: mostra os eventos que chegam ao navegador ====== */
+function abrirDiag(){
+  const d=document.createElement('div');d.className='diag';
+  d.innerHTML='<h3>Teste do controle</h3><p>Aperte cada botão do controle. Cada sinal que o app receber aparece abaixo. Se nada aparecer, o controle não envia nada que o navegador enxergue.</p><pre id="dglog">(aguardando…)</pre><div class="acts"><button class="btn" id="dgclr">Limpar</button><button class="btn primary" id="dgx">Fechar</button></div>';
+  document.body.appendChild(d);
+  const pre=d.querySelector('#dglog'),lines=[];let n=0;
+  const add=t=>{lines.unshift((++n)+'  '+t);if(lines.length>40)lines.pop();pre.textContent=lines.join('\n');};
+  const off=[];
+  const on=(ty,fn)=>{window.addEventListener(ty,fn,true);off.push(()=>window.removeEventListener(ty,fn,true));};
+  const skip=e=>e.target&&e.target.closest&&e.target.closest('.acts');
+  on('keydown',e=>{add('TECLA ↓ key="'+e.key+'" code="'+e.code+'" keyCode='+e.keyCode+(e.repeat?' (repetindo)':''));e.preventDefault();});
+  on('keyup',e=>add('TECLA ↑ key="'+e.key+'" code="'+e.code+'"'));
+  ['pointerdown','pointerup'].forEach(ty=>on(ty,e=>{if(!skip(e))add(ty.toUpperCase()+' '+e.pointerType+' x='+Math.round(e.clientX)+' y='+Math.round(e.clientY)+' botão='+e.button);}));
+  on('click',e=>{if(!skip(e))add('CLIQUE x='+Math.round(e.clientX)+' y='+Math.round(e.clientY));});
+  on('dblclick',e=>{if(!skip(e))add('DUPLO CLIQUE');});
+  on('wheel',e=>add('RODA/ROLAGEM dx='+Math.round(e.deltaX)+' dy='+Math.round(e.deltaY)));
+  on('touchstart',e=>{if(!skip(e))add('TOQUE início');});
+  on('touchmove',e=>{if(!skip(e))add('TOQUE deslizando');});
+  on('contextmenu',e=>{add('MENU DE CONTEXTO');e.preventDefault();});
+  on('visibilitychange',()=>add('app '+(document.hidden?'escondido':'visível')));
+  const fecha=()=>{off.forEach(f=>f());d.remove();};
+  d.querySelector('#dgx').onclick=fecha;
+  d.querySelector('#dgclr').onclick=()=>{lines.length=0;pre.textContent='(limpo)';};
+}
 /* ====== Comando de voz (reconhecimento do navegador, precisa de internet) ====== */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const voz={on:false,rec:null,fails:0,t:0,msg:''};
@@ -848,6 +876,8 @@ function renderConf(){
   <div class="chips"><button class="chip ${s.keyMode==='auto'?'on':''}" data-km="auto">Automático</button><button class="chip ${s.keyMode==='h'?'on':''}" data-km="h">Sempre horizontal</button><button class="chip ${s.keyMode==='v'?'on':''}" data-km="v">Sempre vertical</button></div>
   <p class="sub" style="margin:8px 2px">Automático acompanha a posição do aparelho. Se o aparelho estiver com a rotação travada, escolha a posição fixa.</p>
   <p class="sub" style="margin:8px 2px">Voz (botão 🎤 no placar, precisa de internet): diga "ponto A" ou "ponto B"; para corrigir, "tira A" ou "tira B" (remove o último ponto daquele time no set); "desfazer" desfaz o último ponto; "próximo" começa o set seguinte. Também vale o nome do time. A é o primeiro time, B o segundo.</p>
+  <h2>Testar controle</h2>
+  <div class="row"><div class="lbl">Teste de botões<small>Mostra tudo que o controle (Bluetooth ou USB) envia ao apertar cada botão. Serve para descobrir se ele manda teclas, toques ou nada.</small></div><button class="btn" data-diag="1">Abrir</button></div>
   <h2>Aparência</h2>
   <div class="row"><div class="lbl">Sortear o esquema de cores<small>A cada vez que o app abre, sorteia entre azul e verde. Desligado: você escolhe um.</small></div><label class="sw"><input type="checkbox" data-sw="themeRandom" ${s.themeRandom?'checked':''}><i></i></label></div>
   ${s.themeRandom?`<p class="sub" style="margin:8px 2px">Esquema desta abertura: ${esquema==='verde'?'verde + dourado':'azul + laranja'}.</p>`:`<div class="chips" style="margin-top:8px"><button class="chip ${s.theme==='azul'?'on':''}" data-theme="azul">Azul + laranja</button><button class="chip ${s.theme==='verde'?'on':''}" data-theme="verde">Verde + dourado</button></div>`}
@@ -870,6 +900,7 @@ $('#v-conf').addEventListener('click',async e=>{
     modeloBlob((g,t)=>{if(st)st.textContent='Baixando… '+(t?Math.round(g/t*100)+'%':Math.round(g/1e6)+' MB');}).then(()=>{toast('Modelo guardado no aparelho');renderConf();}).catch(er=>{toast(er.message);renderConf();});
     return;
   }
+  if(e.target.closest('[data-diag]')){abrirDiag();return;}
   const km=e.target.closest('[data-km]');if(km){S.settings.keyMode=km.dataset.km;save();renderConf();return;}
   const th=e.target.closest('[data-theme]');if(th){S.settings.theme=th.dataset.theme;applyTheme(th.dataset.theme);save();renderConf();return;}
   const b=e.target.closest('[data-rs]');
